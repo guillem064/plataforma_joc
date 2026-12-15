@@ -5,9 +5,11 @@ using UnityEngine.Rendering;
 
 public class PlayerMovement : MonoBehaviour
 {
+    private Rigidbody2D _rb;
+    private bool _isFacingRight = true;
+
     [Header ("Movement")]
     [SerializeField] private float _movementSpeed = 5f;
-    private Rigidbody2D _rb;
     private float _horizontalMovement;
 
     [Header("Jumping")]
@@ -20,10 +22,16 @@ public class PlayerMovement : MonoBehaviour
     public Vector2 groundCheckSize = new Vector2(0.5f, 0.5f);
     public LayerMask groundLayer;
 
-    [Header("GroundCheck")]
+    [Header("Gravity")]
     public float baseGravity = 2f;
     public float maxFallSpeed = 18f;
     public float fallSpeedMultiplier = 2f;
+
+    [Header("WallCheck")]
+    public Transform wallCheckPos;
+    public Vector2 wallCheckSize = new Vector2(0.5f, 0.5f);
+    public LayerMask wallLayer;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -36,6 +44,7 @@ public class PlayerMovement : MonoBehaviour
         _rb.linearVelocity = new Vector2(_horizontalMovement * _movementSpeed, _rb.linearVelocity.y);
         GroundCheck();
         Gravity();
+        Flip();
     }
 
     private void Gravity()
@@ -81,10 +90,22 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    private void Flip()
+    {
+        if(_isFacingRight && _horizontalMovement < 0 || !_isFacingRight && _horizontalMovement > 0)
+        {
+            _isFacingRight = !_isFacingRight;
+            Vector3 ls = transform.localScale;
+            ls.x *= -1f;
+        }
+    }
+
     private void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireCube(groundCheckPos.position, groundCheckSize);
+        Gizmos.color = Color.blue;
+        Gizmos.DrawWireCube(wallCheckPos.position, wallCheckSize);
     }
 
 }
