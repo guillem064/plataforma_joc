@@ -21,6 +21,7 @@ public class PlayerMovement : MonoBehaviour
     public Transform groundCheckPos;
     public Vector2 groundCheckSize = new Vector2(0.5f, 0.5f);
     public LayerMask groundLayer;
+    private bool _isGrounded;
 
     [Header("Gravity")]
     public float baseGravity = 2f;
@@ -31,6 +32,10 @@ public class PlayerMovement : MonoBehaviour
     public Transform wallCheckPos;
     public Vector2 wallCheckSize = new Vector2(0.5f, 0.5f);
     public LayerMask wallLayer;
+
+    [Header("WallMovement")]
+    public float wallSlideSpeed;
+    private bool _isWallSliding;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
@@ -45,6 +50,7 @@ public class PlayerMovement : MonoBehaviour
         GroundCheck();
         Gravity();
         Flip();
+        ProcessWallSliding();
     }
 
     private void Gravity()
@@ -87,6 +93,30 @@ public class PlayerMovement : MonoBehaviour
         if(Physics2D.OverlapBox(groundCheckPos.position, groundCheckSize, 0, groundLayer))
         {
             jumpsRemaining = maxJumps;
+            _isGrounded = true;
+        }
+        else
+        {
+            _isGrounded = false;
+        }
+    }
+
+    private bool WallCheck()
+    {
+        return Physics2D.OverlapBox(wallCheckPos.position, wallCheckSize, 0, wallLayer);
+    }
+
+    private void ProcessWallSliding()
+    {
+        //Not grounded && On a Wall & Movement != 0
+        if (!_isGrounded && WallCheck() && _horizontalMovement !=0)
+        {
+            _isWallSliding = true;
+            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, Mathf.Max(_rb.linearVelocity.y - wallSlideSpeed));
+        }
+        else
+        {
+            _isWallSliding = false;
         }
     }
 
@@ -97,6 +127,7 @@ public class PlayerMovement : MonoBehaviour
             _isFacingRight = !_isFacingRight;
             Vector3 ls = transform.localScale;
             ls.x *= -1f;
+            transform.localScale = ls;
         }
     }
 

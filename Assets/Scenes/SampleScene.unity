@@ -605,6 +605,7 @@ MonoBehaviour:
   wallLayer:
     serializedVersion: 2
     m_Bits: 8
+  wallSlideSpeed: 1
 --- !u!114 &721196551
 MonoBehaviour:
   m_ObjectHideFlags: 0
