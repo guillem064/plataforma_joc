@@ -2,18 +2,19 @@ using System.Threading;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using UnityEngine.UIElements;
 
 public class PlayerMovement : MonoBehaviour
 {
-    private Rigidbody2D _rb;
-    private bool _isFacingRight = true;
+    public Rigidbody2D rb;
+    public bool isFacingRight = true;
 
     [Header ("Movement")]
-    [SerializeField] private float _movementSpeed = 5f;
-    private float _horizontalMovement;
+    [SerializeField] private float movementSpeed = 5f;
+    private float horizontalMovement;
 
     [Header("Jumping")]
-    [SerializeField] private float _jumpPower = 10f;
+    [SerializeField] private float jumpPower = 10f;
     public int maxJumps = 2;
     int jumpsRemaining;
 
@@ -21,7 +22,7 @@ public class PlayerMovement : MonoBehaviour
     public Transform groundCheckPos;
     public Vector2 groundCheckSize = new Vector2(0.5f, 0.5f);
     public LayerMask groundLayer;
-    private bool _isGrounded;
+    private bool isGrounded;
 
     [Header("Gravity")]
     public float baseGravity = 2f;
@@ -34,41 +35,53 @@ public class PlayerMovement : MonoBehaviour
     public LayerMask wallLayer;
 
     [Header("WallMovement")]
-    public float wallSlideSpeed;
-    private bool _isWallSliding;
+    public float wallSlideSpeed = 2;
+    private bool isWallSliding;
+
+    [Header("WallJump")]
+    bool isWallJumping;
+    float wallJumpDirection;
+    float wallJumpTime = 0.5f;
+    float wallJumpTimer;
+    public Vector2 wallJumpPower = new Vector2 (5f, 10f);
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        _rb = GetComponent<Rigidbody2D>();
+        rb = GetComponent<Rigidbody2D>();
     }
 
     // Update is called once per frame
     void Update()
     {
-        _rb.linearVelocity = new Vector2(_horizontalMovement * _movementSpeed, _rb.linearVelocity.y);
         GroundCheck();
         Gravity();
-        Flip();
         ProcessWallSliding();
+        ProcessWallJump();
+
+        if (!isWallJumping)
+        {
+            rb.linearVelocity = new Vector2(horizontalMovement * movementSpeed, rb.linearVelocity.y);
+            Flip();
+        }
     }
 
     private void Gravity()
     {
-        if(_rb.linearVelocity.y < 0)
+        if(rb.linearVelocity.y < 0)
         {
-            _rb.gravityScale = baseGravity * fallSpeedMultiplier;
-            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, Mathf.Max(_rb.linearVelocity.y, -maxFallSpeed));
+            rb.gravityScale = baseGravity * fallSpeedMultiplier;
+            rb.linearVelocity = new Vector2(rb.linearVelocity.x, Mathf.Max(rb.linearVelocity.y, -maxFallSpeed));
         }
         else
         {
-            _rb.gravityScale = baseGravity;
+            rb.gravityScale = baseGravity;
         }
     }
 
     public void Move(InputAction.CallbackContext context)
     {
-        _horizontalMovement = context.ReadValue<Vector2>().x;
+        horizontalMovement = context.ReadValue<Vector2>().x;
     }
 
    public void Jump(InputAction.CallbackContext context)
@@ -77,14 +90,33 @@ public class PlayerMovement : MonoBehaviour
         {
             if (context.performed)
             {
-                _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, _jumpPower);
+                rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpPower);
                 jumpsRemaining--;
             }
-            else if (context.canceled)
+            else if (context.canceled && rb.linearVelocity.y > 0)
             {
-                _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, _rb.linearVelocity.y * 0.5f);
+                rb.linearVelocity = new Vector2(rb.linearVelocity.x, rb.linearVelocity.y * 0.5f);
                 jumpsRemaining--;
             }
+        }
+        if(context.performed && wallJumpTimer > 0f)
+        {
+            isWallJumping = true;
+            rb.linearVelocity = new Vector2(wallJumpDirection * wallJumpPower.x, wallJumpPower.y); //Jump away from the wall
+            wallJumpTimer = 0f;
+
+            //Force flip
+            if (transform.localScale.x != wallJumpDirection)
+            {
+                isFacingRight = !isFacingRight;
+                Vector3 ls = transform.localScale;
+                ls.x *= -1f;
+                transform.localScale = ls;
+            }
+
+            Invoke(nameof(CancelWallJump), wallJumpTime + 0.1f); // Wall Jump = 0.5f -- Jump again = 0.6f
+
+            
         }
     }
 
@@ -93,11 +125,11 @@ public class PlayerMovement : MonoBehaviour
         if(Physics2D.OverlapBox(groundCheckPos.position, groundCheckSize, 0, groundLayer))
         {
             jumpsRemaining = maxJumps;
-            _isGrounded = true;
+            isGrounded = true;
         }
         else
         {
-            _isGrounded = false;
+            isGrounded = false;
         }
     }
 
@@ -109,22 +141,43 @@ public class PlayerMovement : MonoBehaviour
     private void ProcessWallSliding()
     {
         //Not grounded && On a Wall & Movement != 0
-        if (!_isGrounded && WallCheck() && _horizontalMovement !=0)
+        if (!isGrounded && WallCheck() && horizontalMovement != 0)
         {
-            _isWallSliding = true;
-            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, Mathf.Max(_rb.linearVelocity.y - wallSlideSpeed));
+            isWallSliding = true;
+            rb.linearVelocity = new Vector2(rb.linearVelocity.x, Mathf.Max(rb.linearVelocity.y, -wallSlideSpeed));
         }
         else
         {
-            _isWallSliding = false;
+            isWallSliding = false;
         }
+    }
+
+    private void ProcessWallJump()
+    {
+        if (isWallSliding)
+        {
+            isWallJumping = false;
+            wallJumpDirection = -transform.localScale.x;
+            wallJumpTimer = wallJumpTime;
+
+            CancelInvoke(nameof(CancelWallJump));
+        }
+        else if(wallJumpTimer > 0f)
+        {
+            wallJumpTimer -= Time.deltaTime;
+        }
+    }
+
+    private void CancelWallJump()
+    {
+        isWallJumping = false;
     }
 
     private void Flip()
     {
-        if(_isFacingRight && _horizontalMovement < 0 || !_isFacingRight && _horizontalMovement > 0)
+        if(isFacingRight && horizontalMovement < 0 || !isFacingRight && horizontalMovement > 0)
         {
-            _isFacingRight = !_isFacingRight;
+            isFacingRight = !isFacingRight;
             Vector3 ls = transform.localScale;
             ls.x *= -1f;
             transform.localScale = ls;
